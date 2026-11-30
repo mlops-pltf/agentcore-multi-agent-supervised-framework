@@ -1,0 +1,22 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "echo",
+  "description": "Test agent that repeats the user's message. Used to check the platform end to end.",
+  "url": "http://localhost:9000/",
+  "version": "0.1.0",
+  "preferredTransport": "JSONRPC",
+  "capabilities": {
+    "streaming": true
+  },
+  "defaultInputModes": ["text"],
+  "defaultOutputModes": ["text"],
+  "skills": [
+    {
+      "id": "echo",
+      "name": "Echo",
+      "description": "Repeats the user's message prefixed with 'echo: '.",
+      "tags": ["test"],
+      "examples": ["hello"]
+    }
+  ]
+}

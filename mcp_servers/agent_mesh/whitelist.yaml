@@ -1,0 +1,5 @@
+# Which agents may call each tool of this server (agent names = folders under agents/).
+# A tool that is not listed here is denied to every agent. "*" = every agent in the env.
+# Terraform turns this into Cedar policies on the Gateway (infra/modules/gateway).
+search_peer_agents: ["*"]
+ask_peer_agent: ["*"]

@@ -1,0 +1,4 @@
+# FastMCP from mcp 1.x: the API the AgentCore Runtime/Gateway docs use (mcp 2.x renamed it MCPServer).
+mcp~=1.30.0
+boto3>=1.40
+aws-opentelemetry-distro~=0.24.0

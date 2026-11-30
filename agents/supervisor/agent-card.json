@@ -1,0 +1,22 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "supervisor",
+  "description": "Entry point for users. Finds the specialist agent best suited to a request and hands the request to it. Does not answer domain questions itself.",
+  "url": "http://localhost:9000/",
+  "version": "0.1.0",
+  "preferredTransport": "JSONRPC",
+  "capabilities": {
+    "streaming": true
+  },
+  "defaultInputModes": ["text"],
+  "defaultOutputModes": ["text"],
+  "skills": [
+    {
+      "id": "route",
+      "name": "Route to a specialist",
+      "description": "Finds the right specialist agent for any request and returns its answer.",
+      "tags": ["routing", "entry-point"],
+      "examples": ["What is the status of claim 123?"]
+    }
+  ]
+}

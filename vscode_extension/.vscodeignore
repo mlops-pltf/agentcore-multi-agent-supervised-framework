@@ -1,0 +1,16 @@
+.vscode/**
+test/**
+docs/**
+.gitignore
+.yarnrc
+**/jsconfig.json
+**/*.map
+**/eslint.config.mjs
+*.vsix
+.venv/**
+python/tests/**
+python/tools/**
+**/__pycache__/**
+**/*.pyc
+samples/**
+scripts/**
