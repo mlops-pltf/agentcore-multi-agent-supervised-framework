@@ -19,11 +19,8 @@
   // Protocols the user picked with the toggle, per agent ARN; kept across reloads
   const savedState = vscode.getState() || {};
   const protocolOverrides = savedState.protocolOverrides || {};
-  // How agents are chosen (Phase 15): 'picker', or 'mention' (by typing @); kept across reloads
-  let chooser = savedState.chooser === 'mention' ? 'mention' : 'picker';
-
   function saveState() {
-    vscode.setState({ ...savedState, protocolOverrides, chooser });
+    vscode.setState({ ...savedState, protocolOverrides });
   }
 
   // Shown on the welcome card when the agent has no Agent Card with examples
@@ -53,6 +50,23 @@
   const protocolToggle = $('protocolToggle');
 
   const currentAgent = () => agents.get(currentAgentArn);
+
+  // The agent a new chat talks to, and untagged messages go to (agentcore.defaultAgent).
+  // Matches the runtime name exactly, or with an env suffix: "supervisor" -> "supervisor_dev".
+  function defaultAgentArn() {
+    const wanted = (currentSettings.defaultAgent || '').toLowerCase();
+    if (!wanted) return '';
+    const all = [...agents.values()];
+    const match = all.find((a) => a.name.toLowerCase() === wanted) ||
+      all.find((a) => a.name.toLowerCase().startsWith(wanted + '_'));
+    return match ? match.arn : '';
+  }
+
+  // Point the chat at the default agent (a new chat, or the agent list changed under it)
+  function selectDefaultAgent() {
+    agentSelect.value = defaultAgentArn();
+    onAgentChanged();
+  }
 
   // Saved chats (history.js): list, open, delete; continueChat (below) takes over an opened one
   const historyView = app.history.create({
@@ -128,8 +142,8 @@
       setPlaceholder(agentSelect, 'No agents found');
     } else {
       setOptions(agentSelect, msg.data.map((a) => ({ value: a.arn, label: a.name, title: a.description, data: { protocol: a.protocol } })));
-      // Keep the selected agent across a refresh
-      if (agents.has(currentAgentArn)) agentSelect.value = currentAgentArn;
+      // A chat in progress keeps its agent across a refresh; an empty chat takes the default
+      agentSelect.value = turns > 0 && agents.has(currentAgentArn) ? currentAgentArn : defaultAgentArn();
     }
     $('agentsNote').textContent = msg.note || '';
     $('agentsNote').hidden = !msg.note;
@@ -208,6 +222,12 @@
     showWelcome();
   }
 
+  // "New chat": a new chat always starts with the default agent
+  function newChat() {
+    startNewSession();
+    selectDefaultAgent();
+  }
+
   // ---------- chat history (Phase 14; the view is history.js) ----------
 
   // A reopened chat whose last message is older than this gets a "may not remember" note
@@ -252,33 +272,15 @@
     historyBtn.title = busy ? 'History (available when the reply is done)' : 'History';
   }
 
-  // ---------- choosing agents: picker or @ (Phase 15) ----------
+  // ---------- choosing agents: @ only (Phases 15, 16) ----------
+  // An untagged message goes to the chat's agent: agentcore.defaultAgent for a new
+  // chat. "@name ..." talks to that agent instead (a different agent starts a new chat).
 
   function updatePlaceholder() {
     const agent = currentAgent();
-    if (chooser === 'mention') {
-      promptInput.placeholder = agent ? `Ask ${agent.name}, or type @ for another agent...` : 'Type @ to choose an agent...';
-    } else {
-      promptInput.placeholder = agent ? `Ask ${agent.name}...` : 'Select an agent to start...';
-    }
-  }
-
-  function renderChooser() {
-    const mention = chooser === 'mention';
-    $('chooserBtn').setAttribute('aria-pressed', String(mention));
-    $('chooserBtn').title = mention
-      ? 'Choosing agents by typing @ (click to use the picker instead)'
-      : 'Choosing agents with the picker (click to choose by typing @ instead)';
-    document.querySelector('.composer').classList.toggle('mode-mention', mention);
-    updatePlaceholder();
-    mentionBox.close();
-    mentionBox.refresh();
-  }
-
-  function toggleChooser() {
-    chooser = chooser === 'mention' ? 'picker' : 'mention';
-    saveState();
-    renderChooser();
+    promptInput.placeholder = agent
+      ? `Ask ${agent.name}, or type @ for another agent...`
+      : 'Type @ to choose an agent...';
   }
 
   function showMentionNote(text) {
@@ -303,7 +305,12 @@
       prompt = mention.rest;
     }
     const agent = currentAgent();
-    if (!agent) return chooser === 'mention' ? showMentionNote('Type @ to choose an agent first.') : undefined;
+    if (!agent) {
+      const name = currentSettings.defaultAgent;
+      return showMentionNote(name
+        ? `No agent called ${name} (agentcore.defaultAgent). Type @ to choose one.`
+        : 'Type @ to choose an agent first.');
+    }
 
     chatView.appendMessage(chat, text, 'user', mention ? mention.length : 0);
     lastPrompt = text;
@@ -447,11 +454,14 @@
     settings(msg) {
       // Mock mode or region decides which agents exist, so reload the list
       const changed = msg.data.mock !== currentSettings.mock || msg.data.region !== currentSettings.region;
+      const defaultChanged = msg.data.defaultAgent !== currentSettings.defaultAgent;
       currentSettings = msg.data;
       showSettings();
       if (changed) {
         loadIdentity();
         loadAgents(true);
+      } else if (defaultChanged && turns === 0) {
+        selectDefaultAgent();
       }
     }
   };
@@ -473,7 +483,7 @@
   $('ssoLoginBtn').addEventListener('click', () => {
     vscode.postMessage({ type: 'ssoLogin', profile: profileSelect.value });
   });
-  $('newChatBtn').addEventListener('click', startNewSession);
+  $('newChatBtn').addEventListener('click', newChat);
   for (const button of protocolToggle.querySelectorAll('button')) {
     button.addEventListener('click', () => requestProtocol(button.dataset.protocol));
   }
@@ -514,21 +524,10 @@
     list: $('mentionList'),
     select: agentSelect,
     onChange: autoGrow,
-    enabled: () => chooser === 'mention'
+    enabled: () => true
   });
-  app.picker.create({
-    select: agentSelect,
-    button: $('agentBtn'),
-    label: $('agentName'),
-    popup: $('agentPicker'),
-    input: $('agentSearch'),
-    list: $('agentList'),
-    onRefresh: () => loadAgents(true),
-    canOpen: () => chooser === 'picker'
-  });
-  $('chooserBtn').addEventListener('click', toggleChooser);
 
-  renderChooser();
+  updatePlaceholder();
   showSettings();
   updateBusy();
   showWelcome();

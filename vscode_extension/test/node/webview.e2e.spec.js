@@ -19,14 +19,14 @@ test('agent list, note, MOCK badge and welcome card', async (t) => {
 
   assert.ok(p.empty(), 'welcome card shown');
   assert.strictEqual(p.empty().querySelector('h2').textContent, 'demo-a2a');
-  assert.strictEqual($('promptInput').placeholder, 'Ask demo-a2a...');
+  assert.strictEqual($('promptInput').placeholder, 'Ask demo-a2a, or type @ for another agent...');
 
   p.pick('demo-http-strands');
   const card = p.empty();
   assert.strictEqual(card.querySelector('h2').textContent, 'demo-http-strands');
   assert.strictEqual(card.querySelector('.protocol').textContent, 'HTTP agent');
   assert.strictEqual(card.querySelectorAll('.chip').length, 3, 'generic suggestions');
-  assert.strictEqual($('promptInput').placeholder, 'Ask demo-http-strands...');
+  assert.strictEqual($('promptInput').placeholder, 'Ask demo-http-strands, or type @ for another agent...');
 
   card.querySelector('.chip').click();
   assert.strictEqual($('promptInput').value, 'What can you help me with?');
@@ -52,7 +52,7 @@ test('protocol toggle follows the agent and remembers manual choices', async (t)
   p.pick('demo-a2a');
   p.toggle('HTTP');  // empty chat: no confirmation needed
   assert.strictEqual(p.pressed(), 'HTTP');
-  assert.deepStrictEqual(plain(p.getState()), { protocolOverrides: { [$('agentSelect').value]: 'HTTP' }, chooser: 'picker' });
+  assert.deepStrictEqual(plain(p.getState()), { protocolOverrides: { [$('agentSelect').value]: 'HTTP' } });
   const saved = p.getState();
   p.close();
 
@@ -191,6 +191,7 @@ test('untrusted names and descriptions are shown as text', async (t) => {
   p.post({ type: 'agents', profile: evil, data: [{ name: evil, arn: 'arn:1', description: '"><script>alert(2)</script>', protocol: 'HTTP' }] });
   assert.strictEqual(p.document.querySelectorAll('img').length, 0);
   assert.strictEqual(p.$('agentSelect').options[0].textContent, evil);
+  p.pick(evil);  // not the default agent, so not chosen until asked for
   assert.strictEqual(p.empty().querySelector('h2').textContent, evil);
 });
 
@@ -544,126 +545,6 @@ test('profile tooltip shows who you are signed in as', async (t) => {
   assert.strictEqual(select.title, `AWS profile ${select.value}: SSO session expired`, 'answers for other profiles are ignored');
 });
 
-test('agent picker: search by name or description, pick by mouse or keyboard', async (t) => {
-  const p = openPanel();
-  t.after(p.close);
-  await p.ready();
-  const { $ } = p;
-  const key = (k) => {
-    const event = new p.window.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
-    $('agentSearch').dispatchEvent(event);
-    return event;
-  };
-  const search = (text) => {
-    $('agentSearch').value = text;
-    $('agentSearch').dispatchEvent(new p.window.Event('input'));
-  };
-  const rows = () => [...$('agentList').querySelectorAll('.agent-option')];
-  const names = () => rows().map((r) => r.querySelector('.name').textContent);
-
-  assert.strictEqual($('agentSelect').hidden, true, 'the native select is only the model');
-  assert.strictEqual($('agentName').textContent, 'demo-a2a');
-  assert.strictEqual($('agentPicker').hidden, true);
-
-  $('agentBtn').click();
-  assert.strictEqual($('agentPicker').hidden, false);
-  assert.strictEqual($('agentBtn').getAttribute('aria-expanded'), 'true');
-  assert.strictEqual(p.document.activeElement, $('agentSearch'), 'search box focused');
-  assert.strictEqual($('agentSearch').placeholder, 'Search 3 agents...');
-  assert.deepStrictEqual(names(), ['demo-a2a', 'demo-http-strands', 'demo-unknown']);
-  assert.deepStrictEqual(rows().map((r) => r.querySelector('.proto').textContent), ['A2A', 'HTTP', '?']);
-  assert.ok(rows()[0].classList.contains('current') && rows()[0].classList.contains('active'), 'starts on the current agent');
-  assert.strictEqual(rows()[1].querySelector('.desc').textContent, 'Mock Strands agent over HTTP (SSE streaming)');
-
-  // Name match, case-insensitive, highlighted
-  search('HTTP-S');
-  assert.deepStrictEqual(names(), ['demo-http-strands']);
-  assert.strictEqual(rows()[0].querySelector('.name mark').textContent, 'http-s');
-  // Description match
-  search('json-rpc');
-  assert.deepStrictEqual(names(), ['demo-a2a']);
-  assert.strictEqual(rows()[0].querySelector('.desc mark').textContent, 'JSON-RPC');
-  // Nothing matches
-  search('zzz');
-  assert.strictEqual(rows().length, 0);
-  assert.match($('agentList').textContent, /No agents match/);
-  const refreshes = p.sent.filter((m) => m.action === 'list_agents' && m.refresh).length;
-  $('agentList').querySelector('.link').click();
-  assert.strictEqual(p.sent.filter((m) => m.action === 'list_agents' && m.refresh).length, refreshes + 1);
-  assert.strictEqual($('agentPicker').hidden, true);
-  await p.ready();
-
-  // Keyboard: ↓ wraps around, Enter picks
-  $('agentBtn').click();
-  search('demo');
-  key('ArrowUp');
-  assert.ok(rows()[2].classList.contains('active'), '↑ from the first row wraps to the last');
-  key('ArrowDown');
-  key('ArrowDown');
-  assert.ok(rows()[1].classList.contains('active'));
-  assert.ok(key('Enter').defaultPrevented);
-  assert.strictEqual($('agentPicker').hidden, true);
-  assert.strictEqual($('agentName').textContent, 'demo-http-strands');
-  assert.strictEqual(p.empty().querySelector('h2').textContent, 'demo-http-strands', 'main.js saw the change');
-  assert.strictEqual(p.document.activeElement, $('agentBtn'));
-
-  // Mouse: click a row
-  $('agentBtn').click();
-  rows()[2].click();
-  assert.strictEqual($('agentName').textContent, 'demo-unknown');
-
-  // Esc closes the picker only; a click outside closes it too
-  p.pick('demo-http-strands');
-  assert.strictEqual($('agentName').textContent, 'demo-http-strands', 'chip follows the select');
-  p.type('slow');
-  $('agentBtn').click();
-  key('Escape');
-  assert.strictEqual($('agentPicker').hidden, true);
-  assert.ok(!p.sent.some((m) => m.action === 'cancel'), 'Esc in the picker does not stop the reply');
-  $('agentBtn').click();
-  p.$('chat').dispatchEvent(new p.window.MouseEvent('mousedown', { bubbles: true }));
-  assert.strictEqual($('agentPicker').hidden, true);
-
-  // Picking another agent mid-chat starts a new chat, as before
-  $('agentBtn').click();
-  rows()[0].click();
-  assert.strictEqual(p.bubbles().length, 0);
-  assert.ok(p.sent.some((m) => m.action === 'reset_session'));
-});
-
-test('agent picker: empty states and untrusted text', async (t) => {
-  const p = openPanel();
-  t.after(p.close);
-  await p.ready();
-  const { $ } = p;
-
-  p.post({ type: 'agents', profile: $('profileSelect').value, data: [] });
-  await sleep(10);  // the picker follows the select after the DOM update
-  assert.strictEqual($('agentName').textContent, 'No agents found');
-  assert.ok($('agentBtn').disabled, 'nothing to pick');
-  $('agentBtn').click();
-  assert.strictEqual($('agentPicker').hidden, true);
-
-  const evil = '<img src=x onerror=alert(1)>';
-  p.post({ type: 'agents', profile: $('profileSelect').value, data: [
-    { name: evil, arn: 'arn:1', description: '<b>bold</b> <script>alert(2)</script>', protocol: 'A2A' }
-  ] });
-  await sleep(10);
-  assert.ok(!$('agentBtn').disabled);
-  assert.strictEqual($('agentName').textContent, evil);
-  $('agentBtn').click();
-  const searchFor = (text) => {
-    $('agentSearch').value = text;
-    $('agentSearch').dispatchEvent(new p.window.Event('input'));
-  };
-  searchFor('img');
-  const row = $('agentList').querySelector('.agent-option');
-  assert.strictEqual(row.querySelector('.name').textContent, evil);
-  assert.strictEqual(row.querySelector('.desc').textContent, '<b>bold</b> <script>alert(2)</script>');
-  assert.strictEqual(p.document.querySelectorAll('#agentList img, #agentList b, #agentList script').length, 0);
-  assert.strictEqual($('agentSearch').placeholder, 'Search 1 agent...');
-});
-
 test('JSON replies: shown whole as Markdown, with Open raw JSON', async (t) => {
   const p = openPanel();
   t.after(p.close);
@@ -739,43 +620,50 @@ function keyInBox(p, key) {
   return event;
 }
 
-test('@ toggle: off = picker (@ is plain text), on = @ mode (picker hidden); remembered', async (t) => {
-  const p = openPanel();
+test('default agent: untagged messages go to it, a new chat returns to it, no picker', async (t) => {
+  const p = openPanel();  // agentcore.defaultAgent = demo-a2a in the tests (the mock has no supervisor)
   t.after(p.close);
   await p.ready();
   const { $ } = p;
-  const composer = p.document.querySelector('.composer');
+  const invokes = () => p.sent.filter((m) => m.action === 'invoke_agent');
+  const arnOf = (name) => [...$('agentSelect').options].find((o) => o.textContent === name).value;
 
-  // Picker mode (default): the @ button is off, @ does nothing special
-  assert.strictEqual($('chooserBtn').getAttribute('aria-pressed'), 'false');
-  assert.ok(!composer.classList.contains('mode-mention'));
-  typeInBox(p, '@');
-  assert.strictEqual($('mentionPopup').hidden, true, 'no @ list in picker mode');
-  p.type('@demo-http-strands hi');
-  const plainAt = p.sent.filter((m) => m.action === 'invoke_agent').pop();
-  assert.strictEqual(plainAt.prompt, '@demo-http-strands hi', 'sent as typed');
-  assert.strictEqual(p.part(p.last(), 'name').textContent, 'demo-a2a', 'to the picker agent');
+  assert.ok(p.document.querySelector('.composer').classList.contains('mode-mention'), '@ is the only mode');
+  for (const id of ['chooserBtn', 'agentBtn', 'agentPicker']) assert.strictEqual($(id), null, `no ${id}`);
+  assert.strictEqual($('promptInput').placeholder, 'Ask demo-a2a, or type @ for another agent...');
+  p.type('hi');
+  assert.strictEqual(p.part(p.last(), 'name').textContent, 'demo-a2a', 'untagged: the default agent');
   await until(p.idle);
 
-  // @ mode: the button is on, the picker is hidden, the @ list works
-  $('chooserBtn').click();
-  assert.strictEqual($('chooserBtn').getAttribute('aria-pressed'), 'true');
-  assert.ok(composer.classList.contains('mode-mention'), 'picker hidden (CSS)');
-  assert.strictEqual($('promptInput').placeholder, 'Ask demo-a2a, or type @ for another agent...');
-  assert.strictEqual($('agentPicker').hidden, true);
-  $('agentBtn').click();
-  assert.strictEqual($('agentPicker').hidden, true, 'the picker never opens in @ mode');
-  assert.strictEqual(plain(p.getState()).chooser, 'mention');
-  const saved = p.getState();
-  p.close();
+  p.type('@demo-http-strands hello');
+  await until(p.idle);
+  assert.strictEqual(p.part(p.last(), 'name').textContent, 'demo-http-strands');
+  $('newChatBtn').click();
+  assert.strictEqual($('promptInput').placeholder, 'Ask demo-a2a, or type @ for another agent...', 'new chat: default again');
+  p.type('back to you');
+  assert.strictEqual(invokes().pop().agentArn, arnOf('demo-a2a'));
+  await until(p.idle);
 
-  // Remembered after a reload
-  const q = openPanel({ savedState: saved });
-  t.after(q.close);
-  await q.ready();
-  assert.strictEqual(q.$('chooserBtn').getAttribute('aria-pressed'), 'true');
-  typeInBox(q, '@');
-  assert.strictEqual(q.$('mentionPopup').hidden, false);
+  // A default agent that does not exist: untagged messages get a note, @ still works
+  $('newChatBtn').click();
+  p.post({ type: 'settings', data: { mock: true, region: 'eu-central-1', defaultAgent: 'supervisor' } });
+  await until(() => $('promptInput').placeholder === 'Type @ to choose an agent...');  // after the agent list reloads
+  assert.strictEqual($('promptInput').placeholder, 'Type @ to choose an agent...');
+  const before = invokes().length;
+  p.type('anyone?');
+  assert.strictEqual($('mentionNote').textContent, 'No agent called supervisor (agentcore.defaultAgent). Type @ to choose one.');
+  assert.strictEqual(invokes().length, before, 'nothing sent');
+  p.type('@demo-unknown anyone?');
+  assert.strictEqual(invokes().pop().agentArn, arnOf('demo-unknown'));
+  await until(p.idle);
+
+  // The default matches a runtime name with an env suffix: supervisor -> supervisor_dev
+  $('newChatBtn').click();
+  p.post({ type: 'agents', profile: $('profileSelect').value, data: [
+    { name: 'claims_dev', arn: 'arn:claims', protocol: 'A2A' },
+    { name: 'supervisor_dev', arn: 'arn:supervisor', protocol: 'A2A' }
+  ] });
+  assert.strictEqual($('promptInput').placeholder, 'Ask supervisor_dev, or type @ for another agent...');
 });
 
 test('@ mode: the list opens at the start, filters, inserts by keyboard or mouse, highlights', async (t) => {
@@ -783,7 +671,6 @@ test('@ mode: the list opens at the start, filters, inserts by keyboard or mouse
   t.after(p.close);
   await p.ready();
   const { $ } = p;
-  $('chooserBtn').click();
   const names = () => [...$('mentionList').querySelectorAll('.agent-option .name')].map((n) => n.textContent);
 
   typeInBox(p, '@');
@@ -827,7 +714,6 @@ test('@ mode: a different agent starts a new chat; the same agent or no @ contin
   await p.ready();
   const { $ } = p;
   const invokes = () => p.sent.filter((m) => m.action === 'invoke_agent');
-  $('chooserBtn').click();
 
   p.type('hi');  // no @: the chat's agent (demo-a2a)
   await until(p.idle);
@@ -849,7 +735,6 @@ test('@ mode: a different agent starts a new chat; the same agent or no @ contin
   assert.deepStrictEqual(plain(toHttp.display), { prompt: '@demo-http-strands, how are you?', agentName: 'demo-http-strands', mentionLength: 18 });
   await until(p.idle);
   assert.strictEqual(p.part(p.last(), 'name').textContent, 'demo-http-strands');
-  assert.strictEqual($('chooserBtn').getAttribute('aria-pressed'), 'true', 'the new chat is still in @ mode');
   typeInBox(p, '@');
   assert.strictEqual($('mentionPopup').hidden, false, '@ still works in the new chat');
   $('mentionPopup').hidden = true;
@@ -871,7 +756,6 @@ test('@ mode: an unknown agent or no question gives a note and sends nothing', a
   t.after(p.close);
   await p.ready();
   const { $ } = p;
-  $('chooserBtn').click();
 
   typeInBox(p, '@nobody hi');
   keyInBox(p, 'Enter');
@@ -1007,7 +891,6 @@ test('history: chats are saved, listed, reopened after a restart and continued',
   const p = openPanel({ historyDir: folder });
   t.after(p.close);
   await p.ready();
-  p.$('chooserBtn').click();
   p.type('@demo-http-strands tools please');
   assert.strictEqual(p.$('historyBtn').disabled, true, 'History is off while a reply comes in');
   await until(p.idle, 15000);
@@ -1048,7 +931,7 @@ test('history: chats are saved, listed, reopened after a restart and continued',
   assert.match(q.part(second, 'footer').textContent, /^HTTP · /);
   assert.ok(!q.document.querySelector('.retry'), 'no Retry on saved replies');
   assert.strictEqual(q.document.querySelector('.msg.notice'), null, 'a recent chat gets no "may not remember" note');
-  assert.strictEqual(q.$('agentName').textContent, 'demo-http-strands', "the chat's agent is picked");
+  assert.strictEqual(q.$('agentSelect').selectedOptions[0].textContent, 'demo-http-strands', "the chat's agent is picked");
   assert.ok(q.sent.some((m) => m.action === 'resume_session' && m.sessionId === savedSession));
 
   // Continue under the same session id

@@ -14,6 +14,7 @@ function readSettings() {
   return {
     mock: config.get('mock') === true,
     region: config.get('region') || '',
+    defaultAgent: (config.get('defaultAgent') || '').trim(),
     a2aStreaming: streamingMode(config.get('a2aStreaming')),
     jsonReplies: ['full', 'text', 'raw'].includes(config.get('jsonReplies')) ? config.get('jsonReplies') : 'full',
     history: config.get('history') !== false,

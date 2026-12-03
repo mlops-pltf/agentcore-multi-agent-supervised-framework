@@ -393,53 +393,9 @@ details[open] > summary.tool-head::after { content: "\2304"; }
 
 /* Wraps onto two lines in narrow panels: agent on top, protocol + send below */
 .composer-footer { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
-.agent-chip { display: flex; align-items: center; gap: 2px; min-width: 0; max-width: 100%; flex: 0 1 auto; padding-left: 4px; color: var(--muted); }
-.agent-chip svg { flex-shrink: 0; }
 /* The @ toggle (Phase 15): off = picker, on = choose agents by typing @ */
-.chooser {
-  flex-shrink: 0;
-  padding: 1px 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--muted);
-  background: transparent;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.chooser[aria-pressed="false"] { opacity: 0.55; }   /* picker mode: the @ button is muted */
-.chooser:hover { opacity: 1; background: var(--vscode-toolbar-hoverBackground); }
 /* @ mode: the @ button is highlighted, and the picker is not shown at all */
-.chooser[aria-pressed="true"] {
-  border-color: var(--vscode-button-background);
-  background: var(--vscode-button-background);
-  color: var(--vscode-button-foreground);
-}
-.chooser[aria-pressed="true"]:hover { background: var(--vscode-button-hoverBackground); }
-.mode-mention .agent-chip { display: none; }
 
-.agent-btn {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-width: 0;
-  max-width: 100%;
-  padding: 3px 18px 3px 5px;
-  background: transparent;
-  color: var(--vscode-foreground);
-}
-.agent-btn:hover { background: var(--vscode-toolbar-hoverBackground); }
-.agent-btn .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.agent-btn::after {
-  content: "";
-  position: absolute;
-  right: 7px;
-  width: 5px;
-  height: 5px;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  transform: translateY(-2px) rotate(45deg);
-  opacity: 0.7;
-}
 
 /* Searchable agent list, opening upwards over the chat (picker.js) */
 .picker {
@@ -458,18 +414,6 @@ details[open] > summary.tool-head::after { content: "\2304"; }
   border-radius: var(--card-radius);
   box-shadow: 0 4px 16px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
 }
-.picker input {
-  margin: 6px;
-  padding: 4px 8px;
-  font-family: inherit;
-  font-size: 12px;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border, var(--border));
-  border-radius: var(--radius);
-  outline: none;
-}
-.picker input:focus { border-color: var(--vscode-focusBorder); }
 .picker ul { list-style: none; margin: 0; padding: 0 4px 4px; overflow-y: auto; }
 .agent-option { padding: 5px 8px; border-radius: var(--radius); cursor: pointer; }
 .agent-option.active {
@@ -486,8 +430,6 @@ details[open] > summary.tool-head::after { content: "\2304"; }
 .picker-head { padding: 6px 10px 2px; font-size: 11px; color: var(--muted); }
 .picker.mentions ul { padding-top: 2px; }
 .note.warn { color: var(--vscode-editorWarning-foreground, var(--muted)); padding: 0 4px 4px; }
-.picker .link { padding: 0; font-size: 12px; background: none; color: var(--vscode-textLink-foreground); }
-.picker .link:hover { background: none; text-decoration: underline; }
 .grow { flex: 1 1 0; }
 /* margin-left: auto keeps Send/Stop on the right when the footer wraps */
 .composer .icon-btn { width: 28px; height: 28px; margin-left: auto; }

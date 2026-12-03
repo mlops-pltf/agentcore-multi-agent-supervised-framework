@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Default agent instead of a picker.** Messages without `@` go to `agentcore.defaultAgent` (default `supervisor`; matches `supervisor` or `supervisor_<env>`); **New chat** returns to it. `@agent-name` asks another agent. The agent picker and the @ on/off button are removed: @ is always on.
+
 ### Added
 
 - **Progress and metrics from A2A agents** that send `agentcore.progress/v1` data parts: `tool_start`/`tool_end` show as tool steps (Gateway prefixes like `target___` dropped), and `agent_metrics` shows as a folded **Metrics** block under the reply: one line per agent (hop, cycles, tokens, duration, tools), with consulted agents indented under the agent that asked them. These parts are never shown as reply text.

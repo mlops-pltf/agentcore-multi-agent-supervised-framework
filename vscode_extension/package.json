@@ -47,6 +47,11 @@
           "default": "python3",
           "description": "Path to Python interpreter with boto3 installed"
         },
+        "agentcore.defaultAgent": {
+          "type": "string",
+          "default": "supervisor",
+          "markdownDescription": "Agent that a new chat talks to, and that messages without an `@agent` go to. Matches the runtime name exactly or with an env suffix (`supervisor` matches `supervisor_dev`). Type `@name` to ask another agent."
+        },
         "agentcore.mock": {
           "type": "boolean",
           "default": false,

@@ -1,8 +1,9 @@
-// "@agent" in the message box (Phases 12, 15). In @ mode, a message that starts
-// with @name talks to that agent (main.js decides what that means for the chat).
+// "@agent" in the message box (Phases 12, 15, 16). A message that starts with
+// @name talks to that agent (main.js decides what that means for the chat); one
+// without goes to the chat's agent (agentcore.defaultAgent for a new chat).
 // Typing "@" at the start opens the agent list (rows shared with picker.js); the
 // mention is highlighted by a mirror layer behind the textarea (a textarea can't
-// style part of its text). In picker mode all of this is off: "@" is plain text.
+// style part of its text).
 (function (app) {
   const { el } = app.dom;
 

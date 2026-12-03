@@ -1,7 +1,8 @@
-"""The agent list shown in the picker: chat-capable agents, cached per profile.
+"""The panel's agent list (the @ list and the default agent): chat-capable
+agents, cached per profile.
 
 Listing calls get_agent_runtime once per agent, so results are cached for a
-few minutes; the refresh button bypasses the cache.
+few minutes; a reload after a settings change bypasses the cache.
 """
 import threading
 import time

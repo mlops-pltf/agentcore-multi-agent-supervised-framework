@@ -33,3 +33,8 @@ variable "whitelist_mode" {
     error_message = "whitelist_mode must be LOG_ONLY or ENFORCE."
   }
 }
+
+variable "registry_id" {
+  description = "Agent Registry the gateway registers itself in (record \"gateway\", type MCP)."
+  type        = string
+}

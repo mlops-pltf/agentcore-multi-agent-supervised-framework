@@ -1,4 +1,5 @@
 """supervisor agent: finds the right specialist for each request and hands it over. It does no planning or domain work."""
+import functools
 import json
 import os
 import time
@@ -29,7 +30,9 @@ class Config:
     region: str
     model_id: str
     max_hops: int
-    gateway_url: str | None  # MCP Gateway with the shared tools; unset = no shared tools
+    gateway_url: str | None  # MCP Gateway with the shared tools; if unset, looked up in the registry
+    registry_id: str | None  # Agent Registry with the gateway's record; unset (and no GATEWAY_URL) = no tools
+    registry_region: str
 
 
 def _required(name: str) -> str:
@@ -48,6 +51,8 @@ def load_config() -> Config:
         model_id=_required("MODEL_ID"),
         max_hops=int(os.environ.get("MAX_HOPS", "3")),
         gateway_url=os.environ.get("GATEWAY_URL"),
+        registry_id=os.environ.get("REGISTRY_ID"),
+        registry_region=os.environ.get("REGISTRY_REGION") or os.environ.get("AWS_REGION") or "",
     )
 
 
@@ -73,11 +78,34 @@ class GatewaySigV4(httpx.Auth):
         yield request
 
 
+GATEWAY_RECORD = "gateway"  # the gateway's MCP record in the registry (infra/modules/gateway/registry.tf)
+
+
+@functools.cache  # once per process; a failed lookup is not cached, so the next agent retries
+def discover_gateway_url() -> str:
+    """The gateway's MCP URL, from its record in the Agent Registry."""
+    registry = boto3.client("agent-registry", region_name=CFG.registry_region)
+    records = registry.search_discoverable_registry_records(
+        searchQuery=GATEWAY_RECORD, registryIds=[CFG.registry_id], searchType="KEYWORD", maxResults=10
+    )["registryRecords"]
+    for record in records:
+        if record["name"] == GATEWAY_RECORD and record.get("recordType") == "MCP":
+            server = json.loads(record["descriptors"]["mcpServer"]["data"])  # MCP server.json
+            for remote in server.get("remotes", []):
+                if remote.get("type") == "streamable-http":
+                    return remote["url"]
+    raise RuntimeError(f"No approved MCP record {GATEWAY_RECORD!r} with a streamable-http URL in registry {CFG.registry_id}")
+
+
 def discover_tools() -> list:
     # The Gateway lists only the tools this agent may call (Cedar whitelist, Stage 3).
-    if not CFG.gateway_url:
+    if CFG.gateway_url:
+        url = CFG.gateway_url
+    elif CFG.registry_id:
+        url = discover_gateway_url()
+    else:
         return []
-    return [MCPClient(url=CFG.gateway_url, auth_provider=GatewaySigV4())]
+    return [MCPClient(url=url, auth_provider=GatewaySigV4())]
 
 
 # 2. System prompt building

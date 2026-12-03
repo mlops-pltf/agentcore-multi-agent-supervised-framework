@@ -93,9 +93,18 @@ GATEWAY_URL=http://localhost:8000/mcp AGENT_NAME=echo AGENT_ENV=local AWS_REGION
 ## Gateway
 
 One Gateway per env (`agents-gw-<env>`); each MCP server is a target named `<server>-<env>`, so agents
-see tools as `agent-mesh-dev___ask_peer_agent`. Agents get `GATEWAY_URL` and
-`bedrock-agentcore:InvokeGateway`; `discover_tools()` in `agent.py` connects with SigV4 as the
-agent's own role. Targets use `listing_mode = "DYNAMIC"`, so a redeployed server's tools appear
+see tools as `agent-mesh-dev___ask_peer_agent`. `discover_tools()` in `agent.py` connects with SigV4
+as the agent's own role (`bedrock-agentcore:InvokeGateway`).
+
+How an agent finds the Gateway:
+
+- **Registry lookup** (`discover_gateway = true` in `local.agents`; the supervisor): the agent gets
+  only `REGISTRY_ID` and `REGISTRY_REGION`. The Gateway registers itself in the Agent Registry as an
+  MCP record named `gateway` (`infra/modules/gateway/registry.tf`, MCP `server.json` with a
+  `streamable-http` remote), and `discover_gateway_url()` reads the URL from it once per process.
+- **Direct** (default for other agents): the agent gets `GATEWAY_URL`.
+
+`GATEWAY_URL` wins when both are set, so a local run can still point at a local server. Targets use `listing_mode = "DYNAMIC"`, so a redeployed server's tools appear
 without a target sync. To add an MCP server: a `module "<server>"` (mcp_server) block and one entry
 in the gateway's `targets`.
 

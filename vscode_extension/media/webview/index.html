@@ -48,13 +48,7 @@
     <button id="jumpBtn" class="jump secondary" title="Jump to latest" hidden>↓ Jump to latest</button>
   </div>
 
-  <div class="composer">
-    <!-- Searchable agent list (picker.js), opened by the agent chip; shown above the composer -->
-    <div id="agentPicker" class="picker" hidden>
-      <input id="agentSearch" type="text" placeholder="Search agents..." aria-label="Search agents"
-             role="combobox" aria-controls="agentList" aria-expanded="true" autocomplete="off" spellcheck="false">
-      <ul id="agentList" role="listbox" aria-label="Agents"></ul>
-    </div>
+  <div class="composer mode-mention">
     <!-- "@agent" list (mentions.js), opened by typing @ at the start of the message -->
     <div id="mentionPopup" class="picker mentions" hidden>
       <div class="picker-head">Ask another agent</div>
@@ -67,14 +61,8 @@
       <textarea id="promptInput" rows="1" placeholder="Ask an agent..." aria-label="Message"></textarea>
     </div>
     <div class="composer-footer">
-      <!-- Choose agents with the picker (off) or by typing @ (on); main.js, Phase 15 -->
-      <button id="chooserBtn" class="chooser" aria-pressed="false" aria-label="Choose agents by typing @">@</button>
-      <div class="agent-chip">
-        <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="7.5" width="15" height="10" rx="3"/><path d="M12 4.5v3"/><path d="M9.5 12.5h.01M14.5 12.5h.01" stroke-width="2.6"/></svg>
-        <!-- The select holds the agents and the choice; picker.js shows it as a searchable list -->
-        <select id="agentSelect" aria-label="Agent" hidden><option value="">Select profile first...</option></select>
-        <button id="agentBtn" class="agent-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Agent"><span id="agentName" class="name"></span></button>
-      </div>
+      <!-- The agents and the current choice; the panel has no picker, agents are chosen by @ (mentions.js) -->
+      <select id="agentSelect" aria-label="Agent" hidden><option value="">Select profile first...</option></select>
       <div id="protocolToggle" class="segmented" role="group" aria-label="Agent protocol">
         <button data-protocol="HTTP" aria-pressed="true">HTTP</button>
         <button data-protocol="A2A" aria-pressed="false">A2A</button>

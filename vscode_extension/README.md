@@ -6,7 +6,7 @@ Chat with your **Amazon Bedrock AgentCore** agents from inside VS Code, using yo
 
 - **Your agents, listed for you.** Pick an AWS profile and the chat lists the AgentCore runtimes that are ready in that account, with their protocol detected (MCP and AG-UI runtimes are hidden: they aren't chat agents). With many agents, **search** the list by name or description.
 - **History.** Every chat is saved on your computer. Reopen one from **History** to read it again and keep going; A2A agents pick up their conversation where it left off.
-- **Choose agents your way.** With the picker under the message box, or, with the **@** button on, by typing `@agent-name` at the start of a message (a different agent starts a new chat).
+- **A default agent, and @ for the rest.** Messages go to the default agent (`agentcore.defaultAgent`, normally the supervisor, which finds the right specialist). Start a message with `@agent-name` to ask a specific agent (a different agent starts a new chat).
 - **HTTP and A2A.** A toggle under the message box switches protocol per agent; it starts on the detected one (marked with a dot) and remembers your choice.
 - **Tool calls you can follow, then the answer**: while the agent works, its tool calls appear as steps (running, then done or failed, expandable to input and result). When it's done, the work folds into one line ("Used 3 tools") and the final answer stands on its own.
 - **Streaming replies with Markdown**: headings, lists, tables, quotes, links and code blocks with a language label.
@@ -28,8 +28,8 @@ Chat with your **Amazon Bedrock AgentCore** agents from inside VS Code, using yo
 1. Download `agentcore-chat-X.Y.Z.vsix` from the repository's **Releases** page and install it (`Extensions` view → `...` → **Install from VSIX...**).
 2. Open the chat: click **AgentCore Chat** in the Secondary Side Bar on the right, or run **AgentCore: Open Chat** from the Command Palette.
 3. Pick your **AWS profile** at the top. If your SSO session has expired, click **Run aws sso login** in the banner.
-4. Pick an **agent**: click the agent name under the message box and type part of its name or description to search (↑/↓ and Enter work too). Type your question and press **Enter** (**Shift+Enter** for a new line).
-5. Prefer typing to picking? Click the **@** button next to the agent name. Then start a message with `@` and pick the agent from the list: `@billing-assistant, what changed last month?`. A different agent than the chat's starts a new chat; messages without `@` go to the chat's agent. Click **@** again to go back to the picker.
+4. Type your question and press **Enter** (**Shift+Enter** for a new line). It goes to the **default agent** (`agentcore.defaultAgent`, `supervisor` by default; the message box shows which).
+5. To ask a specific agent, start the message with `@` and pick it from the list: `@billing-assistant, what changed last month?`. A different agent than the chat's starts a new chat; later messages without `@` stay with the chat's agent. **New chat** goes back to the default agent.
 
 ### Where the chat lives
 
@@ -47,6 +47,7 @@ The chat opens as a tab in the **Secondary Side Bar** (on the right, next to Git
 | `agentcore.history` | `true` | Save chats on this computer so they can be reopened from **History**. Off: new chats aren't saved (saved ones stay until deleted). |
 | `agentcore.jsonReplies` | `full` | How to show JSON replies. `full`: the main text, then every other field as readable Markdown (lists, tables). `text`: only the main text. `raw`: the whole reply as a JSON block. |
 | `agentcore.jsonHiddenFields` | `[]` | Field names to leave out of JSON replies, besides the built-in ones (`role`, `usage`, `metrics`, token counts, trace/request/session ids, stop reason, latency). |
+| `agentcore.defaultAgent` | `supervisor` | Agent for a new chat and for messages without `@`. Matches the runtime name exactly or with an env suffix (`supervisor` → `supervisor_dev`). |
 | `agentcore.mock` | `false` | Use the built-in mock AgentCore instead of AWS (demos and development). |
 | `agentcore.pythonPath` | `python3` | Python to run the backend with. Leave as is to let the extension manage its own environment; set a path to use your own (it needs `boto3`). |
 | `agentcore.debugRawResponses` | `false` | Write every raw agent response line to the Output channel, e.g. to capture real responses as test fixtures. May log sensitive content. |
@@ -112,7 +113,7 @@ AgentCore passes agent responses through as the agent wrote them, so the extensi
 
 ## Mock mode
 
-Set `agentcore.mock` to `true`. The chat shows a **MOCK** badge and lists three demo agents (an HTTP one, an A2A one with an Agent Card, and one whose protocol is unknown). Words in your prompt pick a scenario:
+Set `agentcore.mock` to `true`. The chat shows a **MOCK** badge and lists three demo agents (an HTTP one, an A2A one with an Agent Card, and one whose protocol is unknown). There is no `supervisor` among them: set `agentcore.defaultAgent` to `demo-a2a`, or start messages with `@`. Words in your prompt pick a scenario:
 
 | Word | What happens |
 |---|---|

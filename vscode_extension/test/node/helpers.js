@@ -12,7 +12,7 @@ const { JSDOM } = require('jsdom');
 
 const REPO = path.resolve(__dirname, '..', '..');
 const PYTHON = path.join(REPO, '.venv', process.platform === 'win32' ? 'Scripts/python.exe' : 'bin/python');
-const MOCK_SETTINGS = { mock: true, region: 'eu-central-1', a2aStreaming: 'off', debugRaw: false };
+const MOCK_SETTINGS = { mock: true, region: 'eu-central-1', defaultAgent: 'demo-a2a', a2aStreaming: 'off', debugRaw: false };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -32,7 +32,7 @@ Module._load = function (request, ...rest) {
 
 function createVscodeStub(config = {}) {
   const state = {
-    config: { mock: true, ...config },
+    config: { mock: true, defaultAgent: 'demo-a2a', ...config },
     logs: [],
     errors: [],
     commands: {},
@@ -111,7 +111,7 @@ function loadExtension(config) {
     }
   }
   const ext = require(path.join(REPO, 'extension.js'));
-  ext.activate({ subscriptions: [], extensionUri: { fsPath: REPO }, globalStorageUri: { fsPath: path.join(REPO, '.git', 'test-global-storage') } });
+  ext.activate({ subscriptions: [], extensionUri: { fsPath: REPO }, globalStorageUri: { fsPath: path.join(REPO, 'node_modules', '.test-global-storage') } });
   return { ext, state, provider: state.provider };
 }
 

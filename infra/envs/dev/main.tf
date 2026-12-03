@@ -3,12 +3,14 @@ locals {
   mcp_servers_root = abspath("${path.root}/../../../mcp_servers")
 
   # One entry per folder under agents/. Optional per-agent overrides:
-  #   model_id  - Bedrock model for this agent (default var.model_id)
-  #   max_hops  - longest chain of consults this agent may start (default var.max_hops);
-  #               give the supervisor more, e.g. supervisor = { max_hops = 5 }
+  #   model_id          - Bedrock model for this agent (default var.model_id)
+  #   max_hops          - longest chain of consults this agent may start (default var.max_hops);
+  #                       give the supervisor more, e.g. supervisor = { max_hops = 5 }
+  #   discover_gateway  - true: the agent gets only the registry (REGISTRY_ID, REGISTRY_REGION) and
+  #                       finds the gateway's URL in it; false (default): it gets GATEWAY_URL
   agents = {
     echo       = {}
-    supervisor = {} # e.g. { max_hops = 5 } to let its chains go deeper than the default 3
+    supervisor = { discover_gateway = true } # add max_hops = 5 to let its chains go deeper than 3
   }
 
   agent_max_hops = { for name, cfg in local.agents : name => try(cfg.max_hops, var.max_hops) }
@@ -29,21 +31,35 @@ module "agents" {
   source   = "../../modules/agent"
   for_each = local.agents
 
-  name                  = each.key
-  env                   = var.env
-  agent_dir             = "${local.agents_root}/${each.key}"
-  registry_id           = module.registry.registry_id
-  model_id              = try(each.value.model_id, var.model_id)
-  max_hops              = local.agent_max_hops[each.key]
-  environment_variables = { GATEWAY_URL = module.gateway.gateway_url }
-  extra_policy_json     = data.aws_iam_policy_document.use_gateway.json
-  force_delete_images   = true
+  name        = each.key
+  env         = var.env
+  agent_dir   = "${local.agents_root}/${each.key}"
+  registry_id = module.registry.registry_id
+  model_id    = try(each.value.model_id, var.model_id)
+  max_hops    = local.agent_max_hops[each.key]
+  environment_variables = try(each.value.discover_gateway, false) ? {
+    REGISTRY_ID     = module.registry.registry_id
+    REGISTRY_REGION = var.region
+  } : { GATEWAY_URL = module.gateway.gateway_url }
+  extra_policy_json = (try(each.value.discover_gateway, false)
+    ? data.aws_iam_policy_document.use_gateway_via_registry.json
+  : data.aws_iam_policy_document.use_gateway.json)
+  force_delete_images = true
 }
 
 data "aws_iam_policy_document" "use_gateway" {
   statement {
     actions   = ["bedrock-agentcore:InvokeGateway"]
     resources = [module.gateway.gateway_arn]
+  }
+}
+
+# For agents that find the gateway in the registry: also search the registry
+data "aws_iam_policy_document" "use_gateway_via_registry" {
+  source_policy_documents = [data.aws_iam_policy_document.use_gateway.json]
+  statement {
+    actions   = ["agent-registry:SearchDiscoverableRegistryRecords"]
+    resources = [module.registry.registry_arn]
   }
 }
 
@@ -56,6 +72,7 @@ module "gateway" {
 
   name           = "agents-gw-${var.env}"
   env            = var.env
+  registry_id    = module.registry.registry_id
   agents         = keys(local.agents)
   whitelist_mode = var.whitelist_mode
   targets = {
