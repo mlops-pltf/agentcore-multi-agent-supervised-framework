@@ -10,7 +10,7 @@ Current stage: **5 — Supervisor and live progress** (code only; nothing deploy
 user (VS Code, SSO) --A2A--> agent --MCP, SigV4 as the agent's role--> Gateway agents-gw-<env>
                                                                          |  SigV4 as the gateway role
                                                                          v
-                                        agent_mesh MCP runtime: search_peer_agents, ask_peer_agent
+                                        shared_tools_mcp MCP runtime: search_peer_agents, ask_peer_agent
                                                                          |  A2A, SigV4 as the mesh role
                                                                          v
                                                                     other agents
@@ -21,17 +21,18 @@ agents/<name>/                  self-contained agent: agent.py, system_prompt.md
                                 requirements.txt, Dockerfile
 agents/supervisor/              entry point: finds the right specialist and hands the request over
 agents/echo/                    smoke-test specialist
-mcp_servers/agent_mesh/         MCP server: search_peer_agents, ask_peer_agent (hop limit enforced here)
-                                + whitelist.yaml: which agents may call each tool
+mcp_servers/shared_tools_mcp/   MCP server: search_peer_agents, ask_peer_agent (hop limit enforced here)
+                                + mcp.yaml: which agents may call each tool
 infra/modules/
   container_image/              ECR repo + arm64 image built from one folder
   runtime/                      execution role + AgentCore Runtime (A2A or MCP)
   agent_record/                 registry record from agent-card.json, submitted for approval
   agent_registry/               one Agent Registry per env
   agent/                        image -> runtime (A2A) -> record; envs call this once per agent
-  mcp_server/                   image -> runtime (MCP); envs call this once per MCP server
-  gateway/                      one MCP Gateway per env (IAM in, SigV4 out to each MCP runtime)
-                                + per-tool whitelist as Cedar policies (whitelist.tf)
+  mcp_server/                   image -> runtime (MCP) -> Gateway target + tool policies from
+                                mcp.yaml; envs call this once per MCP server
+  gateway/                      one MCP Gateway per env, no targets (IAM in, SigV4 out) + policy
+                                engine + the gateway's record in the registry
 infra/envs/dev/                 eu-central-1, local state
 vscode_extension/               the AgentCore Chat VS Code extension (renders tool steps + metrics);
                                 own README; test with `npm ci && npm test` (needs its own .venv)
@@ -59,20 +60,20 @@ AGENT_NAME=echo AGENT_ENV=local AWS_REGION=eu-central-1 MODEL_ID=eu.anthropic.cl
 .venv/bin/python scripts/smoke.py --local http://localhost:9000/ "hello"
 ```
 
-## Run the agent_mesh MCP server locally
+## Run the shared_tools_mcp server locally
 
 `LOCAL_PEERS` replaces the registry and AgentCore with plain HTTP to agents running locally, so
 both tools can be tried without AWS (an agent still needs AWS credentials for Bedrock to answer).
 
 ```sh
-uv venv -p 3.13 .venv-mesh && VIRTUAL_ENV=.venv-mesh uv pip install -r mcp_servers/agent_mesh/requirements.txt
-LOCAL_PEERS="echo=http://localhost:9000/" .venv-mesh/bin/python mcp_servers/agent_mesh/server.py
+uv venv -p 3.13 .venv-mesh && VIRTUAL_ENV=.venv-mesh uv pip install -r mcp_servers/shared_tools_mcp/requirements.txt
+LOCAL_PEERS="echo=http://localhost:9000/" .venv-mesh/bin/python mcp_servers/shared_tools_mcp/server.py
 # MCP endpoint: http://localhost:8000/mcp  (try it with: npx @modelcontextprotocol/inspector)
 ```
 
 Hop limit, in two halves:
 
-- **agent_mesh** (`ask_peer_agent`) sends `{hop, max_hops, path, root_session_id, user_id}` to the
+- **shared_tools_mcp** (`ask_peer_agent`) sends `{hop, max_hops, path, root_session_id, user_id}` to the
   called agent in the A2A message metadata under `agentcore.hops/v1`, with `hop` + 1. It refuses when
   the caller is already at `max_hops`, and never lets a caller raise `max_hops` above its own `MAX_HOPS`.
 - **each agent** (`HopHook` in `agent.py`) reads that metadata from the request it is serving and
@@ -83,30 +84,40 @@ The agent that starts a chain sets its limit, and every agent in that chain foll
 (`var.max_hops`); give one agent more in `local.agents`, e.g. `supervisor = { max_hops = 5 }`.
 Terraform sets the mesh's ceiling (`MAX_HOPS_CEILING`) to the highest agent value automatically.
 
-An agent run locally can use it as its "Gateway" (requests are signed but the local server ignores that):
+An agent run locally without `REGISTRY_ID` has no tools; with `REGISTRY_ID` it finds the deployed
+Gateway in the registry (needs AWS credentials):
 
 ```sh
-GATEWAY_URL=http://localhost:8000/mcp AGENT_NAME=echo AGENT_ENV=local AWS_REGION=eu-central-1 \
-  MODEL_ID=eu.anthropic.claude-haiku-5-5 .venv/bin/python agents/echo/agent.py
+AGENT_NAME=echo AGENT_ENV=local AWS_REGION=eu-central-1 MODEL_ID=eu.anthropic.claude-haiku-5-5 \
+  .venv/bin/python agents/echo/agent.py
 ```
+
+## Deploy order
+
+`infra/envs/dev/main.tf` follows it; Terraform derives the same order from the references:
+
+1. Sonnet application inference profile (`aws_bedrock_inference_profile.sonnet`, copied from the
+   `eu.` cross-region profile in `var.sonnet_inference_profile`) and the Agent Registry, in parallel.
+2. Gateway, created without targets, with its policy engine attached and its URL in the registry
+   record `gateway`.
+3. Agents and MCP servers, in parallel. Each agent adds its card to the registry; each MCP server
+   adds itself as a Gateway target and adds one Cedar policy per tool in its `mcp.yaml`.
 
 ## Gateway
 
 One Gateway per env (`agents-gw-<env>`); each MCP server is a target named `<server>-<env>`, so agents
-see tools as `agent-mesh-dev___ask_peer_agent`. `discover_tools()` in `agent.py` connects with SigV4
+see tools as `shared-tools-mcp-dev___ask_peer_agent`. `discover_tools()` in `agent.py` connects with SigV4
 as the agent's own role (`bedrock-agentcore:InvokeGateway`).
 
-How an agent finds the Gateway:
+How an agent finds the Gateway: every agent gets only `REGISTRY_ID` (set by `modules/agent`; the
+registry is in the agent's own region). The Gateway registers itself in the Agent Registry as an MCP
+record named `gateway` (`infra/modules/gateway/registry.tf`, MCP `server.json` with a
+`streamable-http` remote), and `discover_gateway_url()` reads the URL from it once per process.
 
-- **Registry lookup** (`discover_gateway = true` in `local.agents`; the supervisor): the agent gets
-  only `REGISTRY_ID` and `REGISTRY_REGION`. The Gateway registers itself in the Agent Registry as an
-  MCP record named `gateway` (`infra/modules/gateway/registry.tf`, MCP `server.json` with a
-  `streamable-http` remote), and `discover_gateway_url()` reads the URL from it once per process.
-- **Direct** (default for other agents): the agent gets `GATEWAY_URL`.
-
-`GATEWAY_URL` wins when both are set, so a local run can still point at a local server. Targets use `listing_mode = "DYNAMIC"`, so a redeployed server's tools appear
-without a target sync. To add an MCP server: a `module "<server>"` (mcp_server) block and one entry
-in the gateway's `targets`.
+Targets use `listing_mode = "DYNAMIC"`, so a redeployed server's tools appear without a target
+sync, and a new target's tools reach every new conversation without redeploying agents. To add an
+MCP server: `mcp_servers/<server>/` with its code, Dockerfile and `mcp.yaml`, and one
+`module "<server>"` (mcp_server) block in the env with `gateway = local.gateway`.
 
 ## Supervisor and progress events
 
@@ -122,21 +133,22 @@ executor plus DataParts with `"type": "agentcore.progress/v1"`:
 | `tool_end` | status-update (working) | same + `status`, `duration_ms` |
 | `agent_metrics` | final artifact named `metrics` | `agent`, `hop`, `cycles`, `duration_s`, `tokens`, `latency_ms`, `tools`, `children` |
 
-`agent_mesh` passes each consulted agent's `agent_metrics` back with its answer, so `children`
+`shared_tools_mcp` passes each consulted agent's `agent_metrics` back with its answer, so `children`
 nests: the supervisor's metrics are a tree of every agent in the request. Tokens are per agent.
 Text still streams as the `agent_response` artifact, as before.
 
 ## Per-tool whitelist
 
-Each MCP server has a `whitelist.yaml` next to its code:
+Each MCP server has an `mcp.yaml` next to its code:
 
 ```yaml
-search_claims: [claims, supervisor]   # agent names = folders under agents/
-disburse_payment: [claims]
-ask_peer_agent: ["*"]                 # every agent in the env
+tools:
+  search_claims: [claims, supervisor]   # agent names = folders under agents/
+  disburse_payment: [claims]
+  ask_peer_agent: ["*"]                 # every agent in the env
 ```
 
-Terraform turns every tool into one Cedar policy on the Gateway's policy engine:
+`modules/mcp_server/gateway.tf` turns every tool into one Cedar policy in the Gateway's policy engine:
 
 ```cedar
 permit(

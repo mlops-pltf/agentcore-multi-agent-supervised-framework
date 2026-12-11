@@ -1,5 +1,5 @@
 # Build context is this folder:
-#   docker buildx build --platform linux/arm64 mcp_servers/agent_mesh
+#   docker buildx build --platform linux/arm64 mcp_servers/shared_tools_mcp
 # AgentCore Runtime requires linux/arm64 images.
 FROM --platform=linux/arm64 python:3.13-slim
 

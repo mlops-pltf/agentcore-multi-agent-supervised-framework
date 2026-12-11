@@ -23,10 +23,11 @@ module "runtime" {
   repository_arn = module.image.repository_arn
   allow_bedrock  = true
   environment_variables = merge(var.environment_variables, {
-    AGENT_NAME = var.name
-    AGENT_ENV  = var.env
-    MODEL_ID   = var.model_id
-    MAX_HOPS   = tostring(var.max_hops)
+    AGENT_NAME  = var.name
+    AGENT_ENV   = var.env
+    MODEL_ID    = var.model_id
+    MAX_HOPS    = tostring(var.max_hops)
+    REGISTRY_ID = var.registry_id # the agent finds the Gateway's URL here (agent.py)
   })
   extra_policy_json = var.extra_policy_json
 }

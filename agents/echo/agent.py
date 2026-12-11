@@ -30,9 +30,7 @@ class Config:
     region: str
     model_id: str
     max_hops: int
-    gateway_url: str | None  # MCP Gateway with the shared tools; if unset, looked up in the registry
-    registry_id: str | None  # Agent Registry with the gateway's record; unset (and no GATEWAY_URL) = no tools
-    registry_region: str
+    registry_id: str | None  # Agent Registry with the gateway's record; unset = no tools (local run)
 
 
 def _required(name: str) -> str:
@@ -50,9 +48,7 @@ def load_config() -> Config:
         region=os.environ.get("AWS_REGION") or _required("AWS_DEFAULT_REGION"),
         model_id=_required("MODEL_ID"),
         max_hops=int(os.environ.get("MAX_HOPS", "3")),
-        gateway_url=os.environ.get("GATEWAY_URL"),
         registry_id=os.environ.get("REGISTRY_ID"),
-        registry_region=os.environ.get("REGISTRY_REGION") or os.environ.get("AWS_REGION") or "",
     )
 
 
@@ -84,7 +80,7 @@ GATEWAY_RECORD = "gateway"  # the gateway's MCP record in the registry (infra/mo
 @functools.cache  # once per process; a failed lookup is not cached, so the next agent retries
 def discover_gateway_url() -> str:
     """The gateway's MCP URL, from its record in the Agent Registry."""
-    registry = boto3.client("agent-registry", region_name=CFG.registry_region)
+    registry = boto3.client("agent-registry", region_name=CFG.region)
     records = registry.search_discoverable_registry_records(
         searchQuery=GATEWAY_RECORD, registryIds=[CFG.registry_id], searchType="KEYWORD", maxResults=10
     )["registryRecords"]
@@ -99,13 +95,9 @@ def discover_gateway_url() -> str:
 
 def discover_tools() -> list:
     # The Gateway lists only the tools this agent may call (Cedar whitelist, Stage 3).
-    if CFG.gateway_url:
-        url = CFG.gateway_url
-    elif CFG.registry_id:
-        url = discover_gateway_url()
-    else:
+    if not CFG.registry_id:
         return []
-    return [MCPClient(url=url, auth_provider=GatewaySigV4())]
+    return [MCPClient(url=discover_gateway_url(), auth_provider=GatewaySigV4())]
 
 
 # 2. System prompt building
@@ -115,7 +107,7 @@ def build_system_prompt() -> str:
 
 
 # 3. Agent creation
-HOP_KEY = "agentcore.hops/v1"  # A2A message metadata key, shared with the agent_mesh MCP server
+HOP_KEY = "agentcore.hops/v1"  # A2A message metadata key, shared with the shared_tools_mcp server
 ASK_TOOL = "ask_peer_agent"
 
 
@@ -138,7 +130,7 @@ def incoming_hop_context(invocation_state: dict) -> dict:
 class HopHook(HookProvider):
     """Writes the current hop context into every ask_peer_agent call; the model never sets it.
 
-    The agent_mesh server uses it to refuse consults past max_hops.
+    The shared_tools_mcp server uses it to refuse consults past max_hops.
     """
 
     def register_hooks(self, registry: HookRegistry, **kwargs) -> None:
@@ -226,7 +218,7 @@ class ProgressA2AExecutor(StrandsA2AExecutor):
 
 
 def _child_metrics(tool_result: dict) -> list[dict]:
-    """Metrics of the consulted agent, which agent_mesh returns next to its answer."""
+    """Metrics of the consulted agent, which shared_tools_mcp returns next to its answer."""
     for content in tool_result.get("content", []):
         try:
             metrics = json.loads(content.get("text", "")).get("metrics")

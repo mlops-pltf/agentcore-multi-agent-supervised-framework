@@ -8,10 +8,10 @@ variable "env" {
   default = "dev"
 }
 
-variable "model_id" {
-  description = "Default model for agents. Check it exists: aws bedrock list-inference-profiles --region eu-central-1"
+variable "sonnet_inference_profile" {
+  description = "System (cross-region) inference profile the agents' Sonnet profile copies. Check the ID: aws bedrock list-inference-profiles --region eu-central-1"
   type        = string
-  default     = "eu.anthropic.claude-haiku-5-5"
+  default     = "eu.anthropic.claude-sonnet-5-5"
 }
 
 variable "max_hops" {

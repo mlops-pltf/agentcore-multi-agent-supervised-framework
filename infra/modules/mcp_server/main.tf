@@ -1,5 +1,5 @@
-# One MCP server end to end: image -> runtime (MCP protocol, IAM inbound).
-# From Stage 2 it sits behind the Gateway as a target; agents never call it directly.
+# One MCP server end to end: image -> runtime (MCP protocol, IAM inbound) -> Gateway target and
+# tool policies (gateway.tf). Agents never call the runtime directly.
 
 module "image" {
   source = "../container_image"

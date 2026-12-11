@@ -1,4 +1,4 @@
-"""agent_mesh MCP server: lets any agent find other agents and consult them.
+"""shared_tools_mcp: MCP server that lets any agent find other agents and consult them.
 
 Tools
   search_peer_agents(need)                       -> agents from the Agent Registry, best match first
@@ -33,7 +33,7 @@ from botocore.config import Config as BotoConfig
 from mcp.server.fastmcp import FastMCP
 
 logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger("agent_mesh")
+logger = logging.getLogger("shared_tools_mcp")
 
 REGION = os.environ.get("AWS_REGION", "eu-central-1")
 REGISTRY_ID = os.environ.get("REGISTRY_ID")
@@ -59,7 +59,7 @@ _agentcore = boto3.client(
 )
 
 # AgentCore Runtime MCP contract: 0.0.0.0:8000/mcp, stateless streamable HTTP.
-mcp = FastMCP("agent_mesh", host="0.0.0.0", stateless_http=True)
+mcp = FastMCP("shared_tools_mcp", host="0.0.0.0", stateless_http=True)
 
 
 # ---------------------------------------------------------------------------

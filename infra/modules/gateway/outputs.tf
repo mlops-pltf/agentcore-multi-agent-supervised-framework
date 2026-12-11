@@ -1,5 +1,5 @@
 output "gateway_url" {
-  description = "MCP endpoint agents connect to (GATEWAY_URL)."
+  description = "MCP endpoint agents connect to; agents read it from the registry record 'gateway'."
   value       = aws_bedrockagentcore_gateway.this.gateway_url
 }
 
@@ -10,6 +10,16 @@ output "gateway_arn" {
 
 output "gateway_id" {
   value = aws_bedrockagentcore_gateway.this.gateway_id
+}
+
+output "role_name" {
+  description = "Gateway role; each MCP server lets it invoke its runtime."
+  value       = aws_iam_role.this.name
+}
+
+output "policy_engine_id" {
+  description = "Each MCP server adds its tool policies here."
+  value       = aws_bedrockagentcore_policy_engine.this.policy_engine_id
 }
 
 output "registry_record_name" {

@@ -1021,7 +1021,7 @@ test('platform agents: progress steps and a metrics tree under the reply', async
   p.post({ type: 'chunk', requestId: id, text: 'From echo: hello' });
   const echo = { agent: 'echo', hop: 1, cycles: 1, duration_s: 0.4, tokens: { totalTokens: 50 }, tools: {}, children: [] };
   const metrics = { agent: 'supervisor', hop: 0, cycles: 2, duration_s: 1.2, tokens: { totalTokens: 1200 },
-    tools: { 'agent-mesh-dev___ask_peer_agent': { call_count: 1 } }, children: [echo] };
+    tools: { 'shared-tools-mcp-dev___ask_peer_agent': { call_count: 1 } }, children: [echo] };
   p.post({ type: 'done', requestId: id, meta: { protocol: 'A2A', state: 'completed', metrics } });
   const box = p.last().querySelector('details.metrics');
   assert.ok(box, 'metrics block shown');

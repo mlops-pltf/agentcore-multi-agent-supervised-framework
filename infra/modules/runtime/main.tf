@@ -96,6 +96,7 @@ data "aws_iam_policy_document" "runtime" {
       resources = [
         "arn:aws:bedrock:*::foundation-model/*",
         "arn:aws:bedrock:*:${local.account_id}:inference-profile/*",
+        "arn:aws:bedrock:*:${local.account_id}:application-inference-profile/*",
       ]
     }
   }

@@ -1,0 +1,8 @@
+# Gateway config of this MCP server (infra/modules/mcp_server/gateway.tf).
+#
+# tools: which agents may call each tool (agent names = folders under agents/).
+# A tool that is not listed is denied to every agent. "*" = every agent in the env.
+# Terraform turns each entry into one Cedar policy in the Gateway's policy engine.
+tools:
+  search_peer_agents: ["*"]
+  ask_peer_agent: ["*"]
